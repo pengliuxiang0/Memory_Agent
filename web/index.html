@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>My Memory Agent</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #e8eef2;
+      --bg-deep: #dce6ec;
+      --ink: #15202b;
+      --muted: #617384;
+      --line: #c8d4de;
+      --teal: #0d6e6e;
+      --teal-soft: #d5eceb;
+      --teal-bright: #149494;
+      --coral: #c45d38;
+      --panel: rgba(248, 251, 253, .82);
+      --panel-solid: #f7fafc;
+      --surface: #ffffffcc;
+      --shadow: 0 10px 30px -18px rgba(21, 32, 43, .35);
+      --font: "Outfit", "PingFang SC", "Microsoft YaHei", sans-serif;
+      --mono: "IBM Plex Mono", ui-monospace, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      font-family: var(--font);
+      background:
+        radial-gradient(1100px 520px at 12% -8%, #c9e4e2 0%, transparent 55%),
+        radial-gradient(900px 480px at 100% 0%, #d7e3f0 0%, transparent 50%),
+        linear-gradient(180deg, var(--bg) 0%, var(--bg-deep) 100%);
+      background-attachment: fixed;
+      min-height: 100vh;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: .35;
+      background-image: radial-gradient(rgba(21, 32, 43, .08) 1px, transparent 1px);
+      background-size: 18px 18px;
+      mask-image: linear-gradient(180deg, rgba(0,0,0,.55), transparent 85%);
+    }
+    button, input, textarea { font: inherit; }
+    .shell {
+      position: relative;
+      z-index: 1;
+      height: 100vh;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 268px minmax(0, 1fr) 320px;
+      gap: 12px;
+      padding: 12px;
+    }
+    aside, .inspector, .main {
+      background: var(--panel);
+      backdrop-filter: blur(14px);
+      border: 1px solid color-mix(in oklab, var(--line) 80%, white);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+    }
+    aside, .inspector {
+      padding: 26px 20px;
+      overflow-y: auto;
+    }
+    .brand {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 28px;
+      font-weight: 700;
+      letter-spacing: -.03em;
+      font-size: 15px;
+    }
+    .mark {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: linear-gradient(145deg, var(--teal) 0%, #0a4f55 100%);
+      position: relative;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.18);
+    }
+    .mark::after {
+      content: "";
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #f0c27a;
+      right: 5px;
+      bottom: 5px;
+      box-shadow: 0 0 0 2px rgba(13, 110, 110, .35);
+      animation: blink 2.4s ease-in-out infinite;
+    }
+    .eyebrow {
+      color: var(--muted);
+      font: 500 11px/1.3 var(--mono);
+      text-transform: uppercase;
+      letter-spacing: .12em;
+    }
+    h1 {
+      font-size: clamp(26px, 3vw, 40px);
+      line-height: 1.08;
+      letter-spacing: -.05em;
+      margin: 10px 0 14px;
+      font-weight: 700;
+    }
+    h2 {
+      font-size: 15px;
+      margin: 0;
+      letter-spacing: -.02em;
+      font-weight: 600;
+    }
+    .hint {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.65;
+      margin: 0 0 8px;
+    }
+    label {
+      display: block;
+      margin: 20px 0 7px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .field-help {
+      display: block;
+      margin-top: 4px;
+      font-size: 10px;
+      line-height: 1.45;
+      color: color-mix(in oklab, var(--muted) 78%, white);
+      font-weight: 400;
+    }
+    input, textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      padding: 11px 12px;
+      color: var(--ink);
+      border-radius: 8px;
+      outline: none;
+      transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
+    }
+    input:focus, textarea:focus {
+      border-color: var(--teal);
+      box-shadow: 0 0 0 3px var(--teal-soft);
+      background: #fff;
+    }
+    .session-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 28px;
+    }
+    .session-head label { margin: 0; }
+    .new-session {
+      border: 0;
+      background: var(--teal);
+      color: #fff;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 18px;
+      line-height: 1;
+      transition: transform .15s ease, background .2s ease;
+    }
+    .new-session:hover { background: var(--teal-bright); transform: translateY(-1px); }
+    .session-list {
+      display: grid;
+      gap: 4px;
+      margin-top: 10px;
+      max-height: 35vh;
+      overflow-y: auto;
+      padding-right: 3px;
+    }
+    .session-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 28px;
+      align-items: center;
+      border-radius: 8px;
+      transition: background .15s ease;
+    }
+    .session-row:hover { background: var(--teal-soft); }
+    .session-row.active {
+      background: linear-gradient(135deg, var(--ink), #243447);
+    }
+    .session-item {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 10px 11px;
+      text-align: left;
+      cursor: pointer;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      font-size: 12px;
+    }
+    .session-row:hover .session-item { color: var(--ink); }
+    .session-row.active .session-item { color: #eef6f8; }
+    .delete-session {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 5px;
+      opacity: 0;
+      transition: opacity .15s ease, color .15s ease;
+    }
+    .session-row:hover .delete-session,
+    .session-row:focus-within .delete-session { opacity: 1; }
+    .session-row.active .delete-session { color: #d7e4ea; }
+    .delete-session:hover { color: var(--coral); }
+    .main {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      height: calc(100vh - 24px);
+      overflow: hidden;
+      background: color-mix(in oklab, var(--panel-solid) 88%, white);
+    }
+    .topbar {
+      padding: 22px 36px 18px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 20px;
+    }
+    .status {
+      color: var(--teal);
+      font-size: 12px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      white-space: nowrap;
+      background: var(--teal-soft);
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-weight: 500;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      background: var(--teal-bright);
+      border-radius: 50%;
+      box-shadow: 0 0 0 0 rgba(20, 148, 148, .45);
+      animation: live 1.8s ease-out infinite;
+    }
+    .topbar h1 {
+      font-size: clamp(24px, 2.4vw, 34px);
+      line-height: 1.15;
+      margin: 6px 0 0;
+      letter-spacing: -.045em;
+    }
+    .chat {
+      flex: 1;
+      overflow: auto;
+      padding: 28px clamp(24px, 7%, 88px);
+      scroll-behavior: smooth;
+    }
+    .welcome {
+      max-width: 520px;
+      margin: 9vh auto;
+      padding: 8px 4px;
+      animation: rise .45s ease-out both;
+    }
+    .welcome p {
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.8;
+      margin: 10px 0 0;
+    }
+    .example {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 22px;
+    }
+    .example button {
+      border: 1px solid var(--line);
+      background: #fff;
+      padding: 9px 12px;
+      border-radius: 999px;
+      color: var(--teal);
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 500;
+      transition: transform .15s ease, border-color .2s ease, background .2s ease;
+    }
+    .example button:hover {
+      transform: translateY(-1px);
+      border-color: var(--teal);
+      background: var(--teal-soft);
+    }
+    .message {
+      display: flex;
+      margin: 20px 0;
+      animation: rise .35s ease-out both;
+    }
+    .message.user { justify-content: flex-end; }
+    .message > div { max-width: 76%; }
+    .bubble {
+      width: fit-content;
+      max-width: 100%;
+      min-width: 56px;
+      padding: 13px 16px;
+      line-height: 1.65;
+      font-size: 14px;
+      overflow-wrap: anywhere;
+      border-radius: 14px;
+    }
+    .assistant .bubble {
+      background: linear-gradient(180deg, #eaf5f4, #dff0ee);
+      border: 1px solid color-mix(in oklab, var(--teal) 18%, white);
+      border-bottom-left-radius: 4px;
+    }
+    .user .bubble {
+      background: linear-gradient(145deg, #1a2a38, #15202b);
+      color: #eef5f7;
+      border-bottom-right-radius: 4px;
+    }
+    .role {
+      font: 500 10px/1 var(--mono);
+      color: var(--muted);
+      margin: 0 10px 6px;
+      letter-spacing: .08em;
+    }
+    .bubble p { margin: 0 0 8px; }
+    .bubble p:last-child { margin: 0; }
+    .bubble ul, .bubble ol { margin: 6px 0; padding-left: 20px; }
+    .bubble li { margin: 2px 0; }
+    .bubble h1, .bubble h2, .bubble h3, .bubble h4 {
+      margin: 12px 0 6px;
+      line-height: 1.3;
+      letter-spacing: -.02em;
+    }
+    .bubble h1 { font-size: 20px; }
+    .bubble h2 { font-size: 17px; }
+    .bubble h3 { font-size: 15px; }
+    .bubble h4 { font-size: 14px; }
+    .bubble blockquote {
+      margin: 8px 0;
+      padding-left: 12px;
+      border-left: 3px solid var(--line);
+      color: var(--muted);
+    }
+    .bubble hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
+    .bubble pre {
+      background: rgba(21, 32, 43, .07);
+      padding: 10px;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 12px;
+      margin: 8px 0;
+      white-space: pre;
+      font-family: var(--mono);
+    }
+    .bubble :not(pre) > code {
+      background: rgba(21, 32, 43, .07);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-family: var(--mono);
+    }
+    .bubble a { color: var(--teal); text-decoration: underline; }
+    .user .bubble a { color: #9fd8d4; }
+    .message.pending .bubble { min-width: 176px; color: var(--muted); }
+    .thinking { display: inline-flex; align-items: center; gap: 8px; }
+    .thinking-dots { display: inline-flex; gap: 3px; }
+    .thinking-dots i {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--teal);
+      animation: pulse 1.1s ease-in-out infinite;
+    }
+    .thinking-dots i:nth-child(2) { animation-delay: .15s; }
+    .thinking-dots i:nth-child(3) { animation-delay: .3s; }
+    .composer {
+      position: sticky;
+      bottom: 0;
+      z-index: 10;
+      background: linear-gradient(180deg, transparent, color-mix(in oklab, var(--panel-solid) 92%, white) 28%);
+      padding: 16px clamp(24px, 7%, 88px) 22px;
+    }
+    .compose-box {
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 8px;
+      box-shadow: 0 8px 24px -16px rgba(21, 32, 43, .4);
+    }
+    .compose-box textarea {
+      flex: 1;
+      min-height: 48px;
+      max-height: 140px;
+      resize: vertical;
+      border: 0;
+      background: transparent;
+      padding: 10px 12px;
+      box-shadow: none;
+    }
+    .compose-box textarea:focus { box-shadow: none; }
+    .send {
+      background: var(--teal);
+      color: #fff;
+      border: 0;
+      padding: 12px 16px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: background .2s ease, transform .15s ease;
+    }
+    .send:hover { background: var(--teal-bright); transform: translateY(-1px); }
+    .send:disabled { opacity: .45; cursor: wait; transform: none; }
+    .panel { margin-bottom: 28px; }
+    .panel-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .count {
+      color: var(--coral);
+      font: 500 11px/1 var(--mono);
+    }
+    .memory {
+      border-top: 1px solid var(--line);
+      padding: 13px 0;
+      animation: rise .3s ease-out both;
+    }
+    .memory-text { font-size: 13px; line-height: 1.55; }
+    .meta {
+      color: var(--muted);
+      font: 10px/1.4 var(--mono);
+      margin-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .forget {
+      background: none;
+      border: 0;
+      color: var(--coral);
+      cursor: pointer;
+      font-size: 11px;
+      padding: 0;
+      font-family: var(--mono);
+    }
+    .forget:hover { text-decoration: underline; }
+    .trace { list-style: none; padding: 0; margin: 0; }
+    .trace li {
+      font: 11px/1.5 var(--mono);
+      padding: 9px 0;
+      border-top: 1px dashed var(--line);
+      color: var(--muted);
+    }
+    .empty { color: var(--muted); font-size: 12px; line-height: 1.6; }
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: none; }
+    }
+    @keyframes pulse {
+      0%, 60%, 100% { opacity: .3; transform: translateY(0); }
+      30% { opacity: 1; transform: translateY(-3px); }
+    }
+    @keyframes live {
+      0% { box-shadow: 0 0 0 0 rgba(20, 148, 148, .45); }
+      70% { box-shadow: 0 0 0 8px rgba(20, 148, 148, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(20, 148, 148, 0); }
+    }
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: .55; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+      }
+    }
+    @media (max-width: 900px) {
+      .shell {
+        height: auto;
+        overflow: visible;
+        grid-template-columns: 210px minmax(0, 1fr);
+      }
+      .main { height: auto; min-height: 70vh; }
+      .inspector {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 22px;
+      }
+      .inspector .panel { margin: 0; }
+    }
+    @media (max-width: 640px) {
+      .shell {
+        display: block;
+        height: auto;
+        overflow: visible;
+        padding: 8px;
+      }
+      aside, .inspector, .main {
+        border-radius: 12px;
+        margin-bottom: 8px;
+      }
+      aside { padding: 18px; }
+      .brand { margin-bottom: 20px; }
+      .topbar, .composer { padding-left: 16px; padding-right: 16px; }
+      .chat { padding: 22px 16px; }
+      .bubble { max-width: 88%; }
+      .inspector {
+        display: block;
+        padding: 20px 16px;
+      }
+      .inspector .panel { margin-bottom: 26px; }
+      .status { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside>
+      <div class="brand"><span class="mark" aria-hidden="true"></span><span>My Memory Agent</span></div>
+      <p class="hint">和 Agent 对话，然后观察它如何召回、更新和治理长期记忆。</p>
+      <label for="user">用户 <span class="field-help">不同用户的会话和长期记忆彼此隔离</span></label><input id="user" value="学员" />
+      <input id="thread" type="hidden" value="课堂演示" />
+      <div class="session-head"><label>对话</label><button class="new-session" id="new-session" title="新建对话" aria-label="新建对话">＋</button></div>
+      <div class="session-list" id="sessions"><div class="empty">还没有对话</div></div>
+    </aside>
+    <main class="main">
+      <header class="topbar"><div><div class="eyebrow">当前对话 · <span id="current-session">新对话</span></div><h1>把记忆变成<br>可观察的能力。</h1></div><div class="status"><span class="dot"></span>本地 Agent 已连接</div></header>
+      <section class="chat" id="chat"><div class="welcome" id="welcome"><div class="eyebrow">从一个事实开始</div><p>告诉我一个你希望 Agent 记住的偏好，再换一个会话问问它。你会看到长期记忆如何跨越会话被召回。</p><div class="example"><button type="button">我主要使用 Python</button><button type="button">回复尽量简短</button><button type="button">我刚才说了什么偏好？</button></div></div></section>
+      <form class="composer" id="form"><div class="compose-box"><textarea id="message" placeholder="输入消息，按 Enter 发送 · Shift + Enter 换行"></textarea><button class="send" id="send" type="submit">发送 ↗</button></div></form>
+    </main>
+    <section class="inspector"><div class="panel"><div class="panel-title"><h2>长期记忆</h2><span class="count" id="memory-count">0 条</span></div><div id="memories" class="empty">还没有记忆。试着告诉 Agent 一个长期偏好。</div></div><div class="panel"><div class="panel-title"><h2>本轮轨迹</h2><span class="eyebrow">TRACE</span></div><ul id="trace" class="trace"><li>等待下一轮对话…</li></ul></div></section>
+  </div>
+  <script>
+    const $ = id => document.getElementById(id); const chat=$('chat'), form=$('form'), message=$('message');
+    const context=()=>({user_id:$('user').value.trim()||'学员',thread_id:$('thread').value.trim()||'课堂演示'});
+    function addMessage(role,text){$('welcome')?.remove();const el=document.createElement('div');el.className=`message ${role}`;el.innerHTML=`<div><div class="role">${role==='user'?'YOU':'AGENT'}</div><div class="bubble"></div></div>`;const bubble=el.querySelector('.bubble');if(role==='assistant'){bubble.innerHTML=renderMarkdown(text)}else{bubble.textContent=text}chat.appendChild(el);el.scrollIntoView({block:'nearest'});return el}
+    function addThinking(){const el=addMessage('assistant pending','');el.querySelector('.bubble').innerHTML='<span class="thinking"><span>Agent 正在思考</span><span class="thinking-dots"><i></i><i></i><i></i></span></span>';return el}
+    async function loadMemories(){const c=context();const q=new URLSearchParams({user_id:c.user_id,thread_id:c.thread_id});try{const r=await fetch('/api/memories?'+q);const data=await r.json();const items=data.results||[];$('memory-count').textContent=`${items.length} 条`;$('memories').className=items.length?'':'empty';$('memories').innerHTML=items.length?items.map(item=>`<div class="memory"><div class="memory-text">${escapeHtml(item.memory||'')}</div><div class="meta"><span>${item.tier==='core'?'核心记忆':'可检索'} · ${item.status||'active'}</span><button class="forget" data-id="${item.id}">忘记</button></div></div>`).join(''):'还没有记忆。试着告诉 Agent 一个长期偏好。';}catch(e){$('memories').textContent='记忆服务暂时不可用。'}}
+    async function loadSessions(){const q=new URLSearchParams({user_id:context().user_id});try{const r=await fetch('/api/sessions?'+q);const data=await r.json();const items=data.results||[];const active=items.find(item=>item.thread_id===context().thread_id);$('current-session').textContent=active?.title||'新对话';$('sessions').innerHTML=items.length?items.map(item=>`<div class="session-row ${item.thread_id===context().thread_id?'active':''}"><button class="session-item" data-thread="${escapeHtml(item.thread_id)}">${escapeHtml(item.title)}</button><button class="delete-session" data-thread="${escapeHtml(item.thread_id)}" title="删除对话" aria-label="删除对话">×</button></div>`).join(''):'<div class="empty">点击 ＋ 开始新对话</div>';return items}catch(e){$('sessions').innerHTML='<div class="empty">会话列表暂时不可用</div>';return []}}
+    async function switchSession(threadId){$('thread').value=threadId;chat.innerHTML='';$('trace').innerHTML='<li>切换到此对话</li>';const q=new URLSearchParams({user_id:context().user_id});try{const r=await fetch('/api/sessions/'+encodeURIComponent(threadId)+'?'+q);const data=r.ok?await r.json():{messages:[]};(data.messages||[]).forEach(item=>addMessage(item.role,item.content));if(!(data.messages||[]).length)showWelcome();}catch(e){showWelcome()}await Promise.all([loadSessions(),loadMemories()]);message.focus()}
+    function showWelcome(){chat.innerHTML='<div class="welcome" id="welcome"><div class="eyebrow">从一个事实开始</div><p>告诉我一个你希望 Agent 记住的偏好，再换一个会话问问它。你会看到长期记忆如何跨越会话被召回。</p><div class="example"><button type="button">我主要使用 Python</button><button type="button">回复尽量简短</button><button type="button">我刚才说了什么偏好？</button></div></div>';bindExamples()}
+    function bindExamples(){document.querySelectorAll('.example button').forEach(button=>button.onclick=()=>{message.value=button.textContent;message.focus()})}
+    function escapeHtml(s){return s.replace(/[&<"']/g,c=>({'&':'&amp;','<':'&lt;','"':'&quot;',"'":'&#039;'}[c]))}
+    function safeUrl(u){try{const p=new URL(u,location.href);return['http:','https:','mailto:','tel:'].includes(p.protocol)?p.href:null}catch(e){return null}}
+    function inlineMd(s){return s.replace(/`([^`]+)`/g,(m,c)=>'<code>'+c+'</code>').replace(/\*\*([^*]+)\*\*|__([^_]+)__/g,(m,a,b)=>'<strong>'+(a||b)+'</strong>').replace(/\*([^*]+)\*/g,(m,c)=>'<em>'+c+'</em>').replace(/\[([^\]]+)\]\(([^)\s]+)\)/g,(m,label,url)=>{const href=safeUrl(url);return href?'<a href="'+href+'" target="_blank" rel="noopener noreferrer">'+label+'</a>':label})}
+    function blockStart(l){return /^\s*(```|#{1,6}\s|[-*_]\s*[-*_]\s*[-*_]\s*$|>\s?|[-*+]\s+|\d+\.\s+)/.test(l)}
+    function renderMarkdown(text){const lines=escapeHtml(text).split('\n');let html='',i=0;const inline=inlineMd;
+      while(i<lines.length){const line=lines[i];
+        if(/^\s*```/.test(line)){const buf=[];i++;while(i<lines.length&&!/^\s*```/.test(lines[i])){buf.push(lines[i]);i++}i++;html+='<pre><code>'+buf.join('\n')+'</code></pre>';continue}
+        const h=line.match(/^(#{1,6})\s+(.*)$/);if(h){const lv=h[1].length;html+='<h'+lv+'>'+inline(h[2])+'</h'+lv+'>';i++;continue}
+        if(/^\s*[-*_]\s*[-*_]\s*[-*_]\s*$/.test(line)){html+='<hr>';i++;continue}
+        if(/^>\s?/.test(line)){const buf=[];while(i<lines.length&&/^>\s?/.test(lines[i])){buf.push(inline(lines[i].replace(/^>\s?/,'')));i++}html+='<blockquote>'+buf.join('<br>')+'</blockquote>';continue}
+        if(/^\s*[-*+]\s+/.test(line)){const buf=[];while(i<lines.length&&/^\s*[-*+]\s+/.test(lines[i])){buf.push('<li>'+inline(lines[i].replace(/^\s*[-*+]\s+/,''))+'</li>');i++}html+='<ul>'+buf.join('')+'</ul>';continue}
+        if(/^\s*\d+\.\s+/.test(line)){const buf=[];while(i<lines.length&&/^\s*\d+\.\s+/.test(lines[i])){buf.push('<li>'+inline(lines[i].replace(/^\s*\d+\.\s+/,''))+'</li>');i++}html+='<ol>'+buf.join('')+'</ol>';continue}
+        if(line.trim()&&!blockStart(line)){const buf=[];while(i<lines.length&&lines[i].trim()&&!blockStart(lines[i])){buf.push(inline(lines[i].trim()));i++}html+='<p>'+buf.join('<br>')+'</p>';continue}
+        i++}
+      return html}
+    form.addEventListener('submit',async e=>{e.preventDefault();const text=message.value.trim();if(!text)return;addMessage('user',text);const pending=addThinking();message.value='';$('send').disabled=true;try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...context(),message:text})});const data=await r.json();if(!r.ok)throw new Error(data.detail||'请求失败');pending.remove();addMessage('assistant',data.reply);$('trace').innerHTML=(data.trace||[]).map(x=>`<li>${escapeHtml(x)}</li>`).join('')||'<li>本轮无额外轨迹</li>';await Promise.all([loadMemories(),loadSessions()])}catch(err){pending.remove();addMessage('assistant',`暂时无法响应：${err.message}`)}finally{$('send').disabled=false;message.focus()}});
+    async function newSession(){const threadId=crypto.randomUUID();const r=await fetch('/api/sessions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user_id:context().user_id,thread_id:threadId})});if(r.ok)await switchSession(threadId)}
+    async function deleteSession(threadId){if(!confirm('确定删除这个对话及其聊天记录吗？'))return;const r=await fetch('/api/sessions/'+encodeURIComponent(threadId)+'?user_id='+encodeURIComponent(context().user_id),{method:'DELETE'});if(!r.ok)return;const items=await loadSessions();if(threadId===context().thread_id){if(items.length)await switchSession(items[0].thread_id);else await newSession()}}
+    async function initializeSessions(){const q=new URLSearchParams({user_id:context().user_id});const r=await fetch('/api/sessions?'+q);const data=r.ok?await r.json():{results:[]};if(!(data.results||[]).length){await fetch('/api/sessions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user_id:context().user_id,thread_id:context().thread_id})})}await switchSession(context().thread_id)}
+    message.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit()}});$('new-session').addEventListener('click',newSession);$('sessions').addEventListener('click',e=>{const remove=e.target.closest('.delete-session');if(remove){deleteSession(remove.dataset.thread);return}const item=e.target.closest('.session-item');if(item)switchSession(item.dataset.thread)});$('memories').addEventListener('click',async e=>{if(!e.target.matches('.forget'))return;if(!confirm('确定删除这条长期记忆吗？'))return;await fetch('/api/memories/'+e.target.dataset.id+'?user_id='+encodeURIComponent(context().user_id),{method:'DELETE'});loadMemories()});$('user').addEventListener('change',newSession);bindExamples();initializeSessions();
+  </script>
+</body>
+</html>
